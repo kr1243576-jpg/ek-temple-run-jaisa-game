@@ -26,9 +26,6 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Prepare web assets
         run: |
           mkdir -p www
@@ -40,6 +37,7 @@ jobs:
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npx cap init "Surya Run" "com.suryastudios.suryarun" --web-dir www
           npx cap add android
+          echo "sdk.dir=${ANDROID_HOME:-/usr/local/lib/android/sdk}" > android/local.properties
           sed -i 's/android:launchMode=/android:screenOrientation="portrait" android:launchMode=/' android/app/src/main/AndroidManifest.xml || true
           mkdir -p android/app/src/main/res/mipmap-xxhdpi android/app/src/main/res/mipmap-xxxhdpi
           cp icon-192.png android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png || true
