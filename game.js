@@ -91,7 +91,62 @@
     shieldBreak() { playTone(520, 110, 0.3, "sawtooth", 0.14); },
     rockWarn() { playTone(180, 95, 0.18, "triangle", 0.09); },
     zone() { playTone(392, 587, 0.22, "triangle", 0.11); setTimeout(() => playTone(587, 784, 0.28, "sine", 0.1), 110); },
-    crash() { playTone(140, 38, 0.42, "sawtooth", 0.19); }
+    crash() { playTone(140, 38, 0.42, "sawtooth", 0.19); },
+    footstep(zIdx) {
+      if (save.muted) return;
+      const ac = getAudioCtx(); if (!ac || ac.state !== "running") return;
+      const now = ac.currentTime;
+      const src = ac.createBufferSource(); src.buffer = ensureNoise(ac);
+      const bp = ac.createBiquadFilter();
+      const g = ac.createGain();
+      if (zIdx === 3) { bp.type = "bandpass"; bp.frequency.value = 1850; bp.Q.value = 3; g.gain.setValueAtTime(0.05, now); } // Mine rail clang
+      else if (zIdx === 4) { bp.type = "bandpass"; bp.frequency.value = 1100; bp.Q.value = 1.2; g.gain.setValueAtTime(0.055, now); } // Waterfall splash
+      else if (zIdx === 0) { bp.type = "lowpass"; bp.frequency.value = 480; g.gain.setValueAtTime(0.05, now); } // Soft jungle earth
+      else { bp.type = "bandpass"; bp.frequency.value = 720; bp.Q.value = 1.5; g.gain.setValueAtTime(0.048, now); } // Stone tap
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      src.connect(bp); bp.connect(g); g.connect(ac.destination); src.start(now);
+    },
+    bird() {
+      if (save.muted) return;
+      const ac = getAudioCtx(); if (!ac || ac.state !== "running") return;
+      const base = 1900 + Math.random() * 900;
+      playTone(base, base * 1.28, 0.09, "sine", 0.028);
+      setTimeout(() => playTone(base * 1.15, base * 0.92, 0.11, "sine", 0.024), 105);
+    }
+  };
+
+  // Continuous Ambient Audio Bed (Wind + Rushing Waterfall!)
+  const ambience = {
+    started: false, windGain: null, waterGain: null, birdTimer: 2.5,
+    start() {
+      if (this.started || save.muted) return;
+      const ac = getAudioCtx(); if (!ac) return;
+      this.started = true;
+      const len = ac.sampleRate * 2, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; d[i] = (lastOut + 0.03 * w) / 1.03; lastOut = d[i]; d[i] *= 2.4; }
+      const makeBed = (type, freq, q) => {
+        const s = ac.createBufferSource(); s.buffer = buf; s.loop = true;
+        const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+        const g = ac.createGain(); g.gain.value = 0.0;
+        s.connect(f); f.connect(g); g.connect(ac.destination); s.start();
+        return g;
+      };
+      this.windGain = makeBed("lowpass", 420, 0.8);
+      this.waterGain = makeBed("bandpass", 920, 0.6);
+    },
+    update(dt, zIdx, playing) {
+      if (!this.started) return;
+      const active = playing && !save.muted;
+      const wTarget = active ? (zIdx === 2 || zIdx === 0 ? 0.075 : 0.04) : 0;
+      const rTarget = active ? (zIdx === 4 ? 0.115 : (zIdx === 0 ? 0.03 : 0.01)) : 0;
+      this.windGain.gain.value += (wTarget - this.windGain.gain.value) * Math.min(1, dt * 2);
+      this.waterGain.gain.value += (rTarget - this.waterGain.gain.value) * Math.min(1, dt * 2);
+      if (active && (zIdx === 0 || zIdx === 4)) {
+        this.birdTimer -= dt;
+        if (this.birdTimer <= 0) { sfx.bird(); this.birdTimer = 3.5 + Math.random() * 4.5; }
+      }
+    }
   };
   const jungleMusic = {
     timer: null, step: 0,
@@ -366,26 +421,45 @@
   const torchLights = [];
   for (let i = 0; i < 4; i++) { const pl = new THREE.PointLight(0xff8e2b, 2.9, 24, 1.45); scene.add(pl); torchLights.push(pl); }
 
-  // Full PBR Materials
-  const roadPBR = makeStonePBR("#b08c5a", "rgba(38,22,10,0.72)", 0.48, 3, 5);
-  const wallPBR = makeStonePBR("#7e5835", "rgba(28,15,6,0.78)", 0.56, 3, 3);
+  // Full PBR Materials — upgraded with REAL Photographic Textures!
+  const texLoader = new THREE.TextureLoader();
+  function loadTiledTex(path, rx, ry) {
+    const t = texLoader.load(path);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; return t;
+  }
+  const realStoneDiff = loadTiledTex("./assets/stone_diff.jpg", 2, 4);
+  const realStoneBump = loadTiledTex("./assets/stone_bump.jpg", 2, 4);
+  const realStoneRough = loadTiledTex("./assets/stone_rough.jpg", 2, 4);
+  const realWoodDiff = loadTiledTex("./assets/wood_diff.jpg", 2, 3);
+  const realGrassDiff = loadTiledTex("./assets/grass_diff.jpg", 6, 4);
+
+  // Real HDRI Environment Map for realistic armor, gold & wet stone reflections!
+  if (THREE.RGBELoader) {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    new THREE.RGBELoader().load("./assets/sunset.hdr", hdr => {
+      const envMap = pmrem.fromEquirectangular(hdr).texture;
+      scene.environment = envMap;
+      hdr.dispose(); pmrem.dispose();
+    }, undefined, () => {});
+  }
+
   const barkTex = makeBarkTexture();
-  const plankTex = makeWoodPlankTexture();
   const logTex = makeLogBarrierTexture();
   const frondTex = makePalmFrondTexture();
   const vineTex = makeVineTexture();
   const waterTex = makeWaterTexture();
   const waterfallTex = makeWaterfallTexture();
 
-  const roadMat = new THREE.MeshStandardMaterial({ map: roadPBR.map, normalMap: roadPBR.normalMap, roughnessMap: roadPBR.roughnessMap, roughness: 0.9, metalness: 0.08 });
-  const wallMat = new THREE.MeshStandardMaterial({ map: wallPBR.map, normalMap: wallPBR.normalMap, roughnessMap: wallPBR.roughnessMap, roughness: 0.92, metalness: 0.05 });
-  const bridgeMat = new THREE.MeshStandardMaterial({ map: plankTex, roughness: 0.86, metalness: 0.04 });
+  const roadMat = new THREE.MeshStandardMaterial({ map: realStoneDiff, bumpMap: realStoneBump, bumpScale: 0.18, roughnessMap: realStoneRough, color: 0xe6c8a2, roughness: 0.85, metalness: 0.12 });
+  const wallMat = new THREE.MeshStandardMaterial({ map: realStoneDiff, bumpMap: realStoneBump, bumpScale: 0.28, roughnessMap: realStoneRough, color: 0xb88f6a, roughness: 0.9, metalness: 0.08 });
+  const bridgeMat = new THREE.MeshStandardMaterial({ map: realWoodDiff, bumpMap: realStoneBump, bumpScale: 0.08, roughness: 0.78, metalness: 0.06 });
   const barkMat = new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.94 });
   const frondMat = new THREE.MeshStandardMaterial({ map: frondTex, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.7 });
   const vineMat = new THREE.MeshStandardMaterial({ map: vineTex, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.84 });
-  const bushMat = new THREE.MeshStandardMaterial({ color: 0x2f6e24, roughness: 0.88 });
-  const bushLightMat = new THREE.MeshStandardMaterial({ color: 0x458e2e, roughness: 0.85 });
-  const rockMat = new THREE.MeshStandardMaterial({ map: wallPBR.map, normalMap: wallPBR.normalMap, color: 0x7a7066, roughness: 0.94 });
+  const bushMat = new THREE.MeshStandardMaterial({ map: realGrassDiff, color: 0x5da642, roughness: 0.86 });
+  const bushLightMat = new THREE.MeshStandardMaterial({ map: realGrassDiff, color: 0x7ac752, roughness: 0.84 });
+  const rockMat = new THREE.MeshStandardMaterial({ map: realStoneDiff, bumpMap: realStoneBump, bumpScale: 0.26, color: 0x80786e, roughness: 0.94 });
   const waterMat = new THREE.MeshStandardMaterial({ map: waterTex, color: 0x298fa3, emissive: 0x0b333d, emissiveIntensity: 0.35, roughness: 0.14, metalness: 0.65 });
   const waterfallMat = new THREE.MeshBasicMaterial({ map: waterfallTex, transparent: true, opacity: 0.88, side: THREE.DoubleSide });
   const mistMat = new THREE.MeshBasicMaterial({ color: 0xe6fbff, transparent: true, opacity: 0.34, depthWrite: false });
@@ -640,6 +714,48 @@
   const shieldBubble = new THREE.Mesh(new THREE.SphereGeometry(1.85, 22, 18), new THREE.MeshBasicMaterial({ color: 0x38d39f, transparent: true, opacity: 0.24, wireframe: true }));
   shieldBubble.position.y = 1.6; shieldBubble.visible = false; runner.add(shieldBubble); scene.add(runner);
 
+  // ---------- REAL RIGGED HUMANOID TACTICAL SOLDIER (Soldier.glb!) ----------
+  let glbMixer = null, glbModel = null, glbRunAction = null, glbIdleAction = null;
+  const glbMats = [];
+  function tintGlbSkin(id) {
+    if (!glbMats.length) return;
+    const sk = getSkin(id);
+    // Tint tactical suit subtly per equipped skin while keeping realistic fabric detail!
+    const tint = id === "explorer" ? 0xffffff : sk.jacket;
+    for (const m of glbMats) { m.color.setHex(tint); m.needsUpdate = true; }
+  }
+  const origApplySkin = applyRunnerSkin;
+  applyRunnerSkin = function(id) { origApplySkin(id); tintGlbSkin(id); };
+
+  if (THREE.GLTFLoader) {
+    new THREE.GLTFLoader().load("./assets/Soldier.glb", gltf => {
+      glbModel = gltf.scene;
+      glbModel.scale.setScalar(1.92);
+      glbModel.rotation.y = 0; // Back to camera, running forward down -Z!
+      glbModel.traverse(child => {
+        if (child.isMesh) {
+          child.castShadow = true; child.receiveShadow = true;
+          if (child.material && child.material.isMeshStandardMaterial) {
+            child.material = child.material.clone();
+            glbMats.push(child.material);
+          }
+        }
+      });
+      bodyPivot.visible = false; // Hide procedural fallback once real soldier arrives!
+      runner.add(glbModel);
+      tintGlbSkin(save.activeSkin);
+
+      glbMixer = new THREE.AnimationMixer(glbModel);
+      const clips = gltf.animations || [];
+      const runClip = clips.find(c => /run/i.test(c.name)) || clips[1];
+      const idleClip = clips.find(c => /idle/i.test(c.name)) || clips[0];
+      if (runClip) { glbRunAction = glbMixer.clipAction(runClip); glbRunAction.play(); }
+      if (idleClip) { glbIdleAction = glbMixer.clipAction(idleClip); }
+    }, undefined, () => {
+      // Fallback stays visible if GLB fails to load
+    });
+  }
+
   // ---------- Demon Guardian ----------
   const demon = new THREE.Group(), demonMat = new THREE.MeshStandardMaterial({ color: 0x160b0a, roughness: 0.85, metalness: 0.25 });
   const dBody = new THREE.Mesh(new THREE.DodecahedronGeometry(1.1, 1), demonMat); dBody.position.y = 1.95; dBody.scale.set(1.15, 1.25, 0.9); dBody.castShadow = true; demon.add(dBody);
@@ -801,7 +917,7 @@
   }
 
   function startGame() {
-    getAudioCtx(); resetGame(); mode = "playing";
+    getAudioCtx(); ambience.start(); resetGame(); mode = "playing";
     startOverlay.classList.add("hidden"); shopOverlay.classList.add("hidden"); pauseOverlay.classList.add("hidden"); overOverlay.classList.add("hidden");
     hud.classList.remove("hidden"); touchHint.classList.remove("hidden"); biomeBadge.classList.remove("hidden"); jungleMusic.start();
   }
@@ -902,7 +1018,12 @@
       if (player.stumble > 0) player.stumble = Math.max(0, player.stumble - dt);
       if (comboTimer > 0) { comboTimer -= dt; if (comboTimer <= 0) coinCombo = 0; }
 
-      dustTimer -= dt; if (dustTimer <= 0 && player.y <= 0.05 && !player.sliding) { dustTimer = 0.15; spawnBurst(new THREE.Vector3(player.x * LANE_W + (Math.random() - 0.5) * 0.4, 0.1, 0.35), 0xb89668, 2, 1.8); }
+      dustTimer -= dt;
+      if (dustTimer <= 0 && player.y <= 0.05 && !player.sliding) {
+        dustTimer = 0.22;
+        sfx.footstep(zoneIdx);
+        spawnBurst(new THREE.Vector3(player.x * LANE_W + (Math.random() - 0.5) * 0.4, 0.1, 0.35), 0xb89668, 2, 1.8);
+      }
       const sk = getSkin(save.activeSkin); if (sk.trail) { trailTimer -= dt; if (trailTimer <= 0) { trailTimer = 0.07; spawnBurst(new THREE.Vector3(player.x * LANE_W, player.y + 1.4, 0.55), sk.trail, 1, 1.4); } }
 
       spawnTimer -= dt; if (spawnTimer <= 0) { spawnWave(); spawnTimer = Math.max(0.72, 1.45 - distance * 0.0005) * (0.9 + Math.random() * 0.2); }
@@ -956,11 +1077,19 @@
     }
 
     const phase = time * (mode === "playing" ? speed * 0.52 : 7.5), swing = player.y > 0.08 ? 0.6 : Math.sin(phase);
+    ambience.update(dt, zoneIdx, mode === "playing");
     runner.position.set(player.x * LANE_W, player.y, 0);
-    bodyPivot.rotation.z = player.tilt + (player.stumble > 0 ? Math.sin(time * 36) * 0.16 : 0);
-    if (player.sliding) { bodyPivot.position.y = -0.78; bodyPivot.rotation.x = 1.05; legL.rotation.x = 0.2; legR.rotation.x = 0.5; armL.rotation.x = -0.6; armR.rotation.x = -0.6; }
-    else { bodyPivot.position.y = player.y > 0.08 ? 0 : Math.abs(Math.sin(phase)) * 0.14; bodyPivot.rotation.x = 0.16; legL.rotation.x = swing * 0.95; legR.rotation.x = -swing * 0.95; armL.rotation.x = -swing * 0.85; armR.rotation.x = swing * 0.85; }
-    tailPivot.rotation.x = 0.2 + Math.sin(time * 18) * 0.18; tailPivot.rotation.y = Math.cos(time * 13) * 0.26;
+    if (glbModel && glbMixer) {
+      glbMixer.update(dt * (mode === "playing" ? Math.max(0.85, speed / 22) : 0.72));
+      glbModel.rotation.z = player.tilt * 0.8 + (player.stumble > 0 ? Math.sin(time * 36) * 0.16 : 0);
+      glbModel.rotation.x = player.sliding ? 1.1 : (player.y > 0.1 ? -0.18 : 0.04);
+      glbModel.position.y = player.sliding ? -0.68 : 0;
+    } else {
+      bodyPivot.rotation.z = player.tilt + (player.stumble > 0 ? Math.sin(time * 36) * 0.16 : 0);
+      if (player.sliding) { bodyPivot.position.y = -0.78; bodyPivot.rotation.x = 1.05; legL.rotation.x = 0.2; legR.rotation.x = 0.5; armL.rotation.x = -0.6; armR.rotation.x = -0.6; }
+      else { bodyPivot.position.y = player.y > 0.08 ? 0 : Math.abs(Math.sin(phase)) * 0.14; bodyPivot.rotation.x = 0.16; legL.rotation.x = swing * 0.95; legR.rotation.x = -swing * 0.95; armL.rotation.x = -swing * 0.85; armR.rotation.x = swing * 0.85; }
+      tailPivot.rotation.x = 0.2 + Math.sin(time * 18) * 0.18; tailPivot.rotation.y = Math.cos(time * 13) * 0.26;
+    }
     shieldBubble.visible = player.shield > 0; if (shieldBubble.visible) shieldBubble.rotation.y += dt * 2.2;
 
     const demonDist = player.stumble > 0 ? 3.2 : (distance < 50 ? 4.4 : 6.4);
