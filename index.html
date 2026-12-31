@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <meta name="theme-color" content="#1e120a" />
+  <title>Temple Dash — Endless Runner</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-wrap">
+    <canvas id="gameCanvas" aria-label="Temple Dash endless runner game"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-left">
+        <div class="pill score-pill">
+          <span class="pill-label">SCORE</span>
+          <span id="scoreVal" class="pill-val">0</span>
+        </div>
+        <div class="pill coin-pill">
+          <span class="coin-dot" aria-hidden="true"></span>
+          <span id="coinVal" class="pill-val">0</span>
+        </div>
+      </div>
+
+      <div class="hud-center" id="powerups"></div>
+
+      <div class="hud-right">
+        <button id="muteBtn" class="icon-btn" type="button" aria-label="Toggle sound">🔊</button>
+        <button id="pauseBtn" class="icon-btn" type="button" aria-label="Pause game">⏸</button>
+      </div>
+    </div>
+
+    <!-- Subtle on-screen touch pad for easy mobile/preview play -->
+    <div id="touchHint" class="touch-controls hidden" aria-hidden="true">
+      <button type="button" class="ctrl-btn" data-act="left">◀</button>
+      <div class="ctrl-mid">
+        <button type="button" class="ctrl-btn" data-act="jump">▲</button>
+        <button type="button" class="ctrl-btn" data-act="slide">▼</button>
+      </div>
+      <button type="button" class="ctrl-btn" data-act="right">▶</button>
+    </div>
+
+    <!-- Start Overlay -->
+    <div id="startOverlay" class="overlay">
+      <div class="panel">
+        <div class="badge">ENDLESS RUNNER</div>
+        <h1>TEMPLE <span>DASH</span></h1>
+        <p class="subtitle">Escape the ancient ruin! Dodge stone pillars, jump fire pits, slide under arches &amp; grab gold.</p>
+
+        <div class="stats-row">
+          <div class="stat-box">
+            <span class="stat-label">BEST</span>
+            <span id="startBest" class="stat-num">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">TOTAL GOLD</span>
+            <span id="startCoins" class="stat-num">0</span>
+          </div>
+        </div>
+
+        <button id="playBtn" class="btn-primary" type="button">▶ PLAY NOW</button>
+
+        <div class="controls-legend">
+          <span><b>◀ ▶</b> Switch Lane</span>
+          <span><b>▲</b> Jump</span>
+          <span><b>▼</b> Slide</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pauseOverlay" class="overlay hidden">
+      <div class="panel compact">
+        <h2>PAUSED</h2>
+        <button id="resumeBtn" class="btn-primary" type="button">▶ RESUME</button>
+        <button id="restartFromPauseBtn" class="btn-secondary" type="button">↻ RESTART</button>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="overOverlay" class="overlay hidden">
+      <div class="panel">
+        <div id="newBestBadge" class="badge gold hidden">🏆 NEW BEST SCORE!</div>
+        <h2>CAUGHT IN THE RUINS</h2>
+
+        <div class="stats-row">
+          <div class="stat-box">
+            <span class="stat-label">SCORE</span>
+            <span id="finalScore" class="stat-num">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">COINS</span>
+            <span id="finalCoins" class="stat-num">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">DIST</span>
+            <span id="finalDist" class="stat-num">0m</span>
+          </div>
+        </div>
+
+        <div class="best-line">Best Score: <b id="finalBest">0</b></div>
+        <button id="retryBtn" class="btn-primary" type="button">↻ RUN AGAIN</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
