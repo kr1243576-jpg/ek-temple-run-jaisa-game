@@ -1,8 +1,9 @@
-const CACHE = "surya-run-v1";
+const CACHE = "surya-run-v2-3d";
 const ASSETS = [
   "./",
   "./index.html",
   "./style.css",
+  "./three.min.js",
   "./game.js",
   "./manifest.json",
   "./icon-192.png",

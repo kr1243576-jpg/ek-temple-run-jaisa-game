@@ -10,9 +10,13 @@ A fast, mobile-first **Temple Run-style endless runner** available as both a **W
 
 > Note: Enable **Public** visibility + **GitHub Pages** (branch `main`, folder `/`) in Settings to activate both the live website URL and the automatic GitHub Actions APK release.
 
-## Features
-- **Pseudo-3D Golden Temple Track**: Sunset sky, ancient pyramid ruins, palm trees, flickering torches, and a curving stone road.
-- **3-Lane Action**: Switch lanes, jump over fallen logs & fire pits, and slide under spiked stone arches.
+## Features (v2 — Real Three.js 3D!)
+- **Real WebGL 3D Engine (`three.min.js`)**: Perspective 3D camera with dynamic FOV warp, lane banking, running bob, and impact shake.
+- **Procedural PBR Stone Textures**: Weathered sandstone road, carved mortar blocks, moss crevices, bump mapping, wood logs & glowing lava.
+- **Dynamic Lighting, Shadows & God Rays**: Real-time soft shadows (`PCFSoftShadowMap`), flickering wall torch point lights, volumetric sun shafts, and exponential atmospheric fog (`FogExp2`).
+- **4 Dynamic Biomes**: Seamlessly transitions from **Dawn → Sunset → Torch-Lit Night → Lava Sanctum** as you run!
+- **Articulated 3D Runner & Chasing Demon**: Animated limbs, flowing bandana, dust puffs, shield bubble, and a roaring Shadow Demon guardian with glowing ember eyes right behind you!
+- **3-Lane Action & Power-Ups**: Jump logs/fire pits, slide under spiked stone arches, grab spinning metallic coins, **Shield**, and **Magnet**.
 - **Background Jungle Music**: Procedural Web Audio tribal drums, congas, shaker groove & bamboo marimba melody (`🎵` toggle).
 - **Coin Shop & 6 Skins**: Spend gold coins to unlock **Explorer**, **Shadow Ninja**, **Jungle Ranger**, **Sun Pharaoh**, **Lava Runner**, and **Jade Spirit** with glowing auras & particle trails.
 - **Power-Ups**: **Shield** (absorbs 1 hit) and **Magnet** (pulls coins from all lanes).

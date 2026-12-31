@@ -12,7 +12,9 @@
 </head>
 <body>
   <div id="game-wrap">
-    <canvas id="gameCanvas" aria-label="Temple Dash endless runner game"></canvas>
+    <canvas id="gameCanvas" aria-label="Surya Run 3D endless runner game"></canvas>
+    <div id="vignette" aria-hidden="true"></div>
+    <div id="speedLines" aria-hidden="true"></div>
 
     <!-- HUD -->
     <div id="hud" class="hidden">
@@ -28,6 +30,7 @@
       </div>
 
       <div class="hud-center" id="powerups"></div>
+      <div id="biomeBadge" class="biome-badge hidden">DAWN</div>
 
       <div class="hud-right">
         <button id="musicBtn" class="icon-btn" type="button" aria-label="Toggle jungle music">🎵</button>
@@ -140,6 +143,7 @@
     </div>
   </div>
 
+  <script src="three.min.js"></script>
   <script src="game.js"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
