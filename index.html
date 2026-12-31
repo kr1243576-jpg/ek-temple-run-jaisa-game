@@ -27,7 +27,8 @@
       <div class="hud-center" id="powerups"></div>
 
       <div class="hud-right">
-        <button id="muteBtn" class="icon-btn" type="button" aria-label="Toggle sound">🔊</button>
+        <button id="musicBtn" class="icon-btn" type="button" aria-label="Toggle jungle music">🎵</button>
+        <button id="muteBtn" class="icon-btn" type="button" aria-label="Toggle sound effects">🔊</button>
         <button id="pauseBtn" class="icon-btn" type="button" aria-label="Pause game">⏸</button>
       </div>
     </div>
@@ -47,7 +48,7 @@
       <div class="panel">
         <div class="badge">ENDLESS RUNNER</div>
         <h1>TEMPLE <span>DASH</span></h1>
-        <p class="subtitle">Escape the ancient ruin! Dodge stone pillars, jump fire pits, slide under arches &amp; grab gold.</p>
+        <p class="subtitle">Escape the ancient ruin! Dodge stone pillars, jump fire pits, slide under arches &amp; unlock skins.</p>
 
         <div class="stats-row">
           <div class="stat-box">
@@ -62,11 +63,38 @@
 
         <button id="playBtn" class="btn-primary" type="button">▶ PLAY NOW</button>
 
+        <div class="sub-actions">
+          <button id="openShopBtn" class="btn-secondary" type="button">🛍 SKINS SHOP</button>
+          <button id="menuMusicBtn" class="btn-mini" type="button" aria-label="Toggle music">🎵</button>
+        </div>
+
+        <div class="active-skin-line">Skin: <b id="activeSkinLabel">Explorer</b></div>
+
         <div class="controls-legend">
-          <span><b>◀ ▶</b> Switch Lane</span>
+          <span><b>◀ ▶</b> Lane</span>
           <span><b>▲</b> Jump</span>
           <span><b>▼</b> Slide</span>
         </div>
+      </div>
+    </div>
+
+    <!-- Skins Shop Overlay -->
+    <div id="shopOverlay" class="overlay hidden">
+      <div class="panel shop-panel">
+        <div class="shop-header">
+          <div>
+            <div class="badge gold" style="margin-bottom:4px;">COIN SHOP</div>
+            <h2>RUNNER SKINS</h2>
+          </div>
+          <div class="pill coin-pill">
+            <span class="coin-dot" aria-hidden="true"></span>
+            <span id="shopCoins" class="pill-val">0</span>
+          </div>
+        </div>
+
+        <div id="skinGrid" class="skin-grid"></div>
+
+        <button id="closeShopBtn" class="btn-secondary" type="button">← BACK</button>
       </div>
     </div>
 
@@ -100,8 +128,9 @@
           </div>
         </div>
 
-        <div class="best-line">Best Score: <b id="finalBest">0</b></div>
+        <div class="best-line">Best: <b id="finalBest">0</b> &bull; Total Gold: <b id="finalTotalCoins">0</b></div>
         <button id="retryBtn" class="btn-primary" type="button">↻ RUN AGAIN</button>
+        <button id="overShopBtn" class="btn-secondary" type="button">🛍 SKINS SHOP</button>
       </div>
     </div>
   </div>

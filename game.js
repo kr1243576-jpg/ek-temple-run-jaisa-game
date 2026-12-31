@@ -1,4 +1,4 @@
-/* Temple Dash — Pseudo-3D Endless Runner */
+/* Temple Dash — Pseudo-3D Endless Runner with Jungle Music & Skins Shop */
 (() => {
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
@@ -10,30 +10,143 @@
   const coinVal = document.getElementById("coinVal");
   const powerupsEl = document.getElementById("powerups");
   const startOverlay = document.getElementById("startOverlay");
+  const shopOverlay = document.getElementById("shopOverlay");
   const pauseOverlay = document.getElementById("pauseOverlay");
   const overOverlay = document.getElementById("overOverlay");
   const startBest = document.getElementById("startBest");
   const startCoins = document.getElementById("startCoins");
+  const shopCoins = document.getElementById("shopCoins");
+  const skinGrid = document.getElementById("skinGrid");
+  const activeSkinLabel = document.getElementById("activeSkinLabel");
   const finalScore = document.getElementById("finalScore");
   const finalCoins = document.getElementById("finalCoins");
   const finalDist = document.getElementById("finalDist");
   const finalBest = document.getElementById("finalBest");
+  const finalTotalCoins = document.getElementById("finalTotalCoins");
   const newBestBadge = document.getElementById("newBestBadge");
   const muteBtn = document.getElementById("muteBtn");
+  const musicBtn = document.getElementById("musicBtn");
+  const menuMusicBtn = document.getElementById("menuMusicBtn");
   const pauseBtn = document.getElementById("pauseBtn");
+
+  // Skins catalog
+  const SKINS = [
+    {
+      id: "explorer",
+      name: "Explorer",
+      price: 0,
+      bg: "#3b2314",
+      jacket: "#d95b2b",
+      pack: "#70421e",
+      buckle: "#f5be4f",
+      pants: "#223047",
+      bandana: "#ff4e32",
+      hair: "#2b1a0e",
+      trail: null,
+      glow: null
+    },
+    {
+      id: "ninja",
+      name: "Shadow Ninja",
+      price: 60,
+      bg: "#161f38",
+      jacket: "#232f4f",
+      pack: "#11182c",
+      buckle: "#38d9ff",
+      pants: "#0f1526",
+      bandana: "#38d9ff",
+      hair: "#0e111b",
+      trail: "#38d9ff",
+      glow: "rgba(56, 217, 255, 0.25)"
+    },
+    {
+      id: "ranger",
+      name: "Jungle Ranger",
+      price: 120,
+      bg: "#183321",
+      jacket: "#2b7a4b",
+      pack: "#6b4726",
+      buckle: "#f5be4f",
+      pants: "#2b251c",
+      bandana: "#f5be4f",
+      hair: "#3c2411",
+      trail: "#7ef09e",
+      glow: null
+    },
+    {
+      id: "pharaoh",
+      name: "Sun Pharaoh",
+      price: 220,
+      bg: "#3b2c10",
+      jacket: "#e6b432",
+      pack: "#1f6f78",
+      buckle: "#fff2a6",
+      pants: "#1d3d4a",
+      bandana: "#27c2c7",
+      hair: "#261c0f",
+      trail: "#ffd36b",
+      glow: "rgba(255, 211, 107, 0.3)"
+    },
+    {
+      id: "lava",
+      name: "Lava Runner",
+      price: 350,
+      bg: "#38120c",
+      jacket: "#b8251e",
+      pack: "#2e1110",
+      buckle: "#ff9b38",
+      pants: "#240d0c",
+      bandana: "#ff7e1a",
+      hair: "#1a0a09",
+      trail: "#ff6e2b",
+      glow: "rgba(255, 110, 43, 0.35)"
+    },
+    {
+      id: "jade",
+      name: "Jade Spirit",
+      price: 500,
+      bg: "#0e332c",
+      jacket: "#22a885",
+      pack: "#145749",
+      buckle: "#fff2b2",
+      pants: "#103a34",
+      bandana: "#9effde",
+      hair: "#15473e",
+      trail: "#5cffc7",
+      glow: "rgba(56, 211, 159, 0.38)"
+    }
+  ];
+
+  function getSkin(id) {
+    return SKINS.find(s => s.id === id) || SKINS[0];
+  }
 
   // Storage
   const STORE_KEY = "temple_dash_save_v1";
   function loadSave() {
     try {
       const raw = JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
+      const owned = Array.isArray(raw.ownedSkins) && raw.ownedSkins.length
+        ? Array.from(new Set(["explorer", ...raw.ownedSkins]))
+        : ["explorer"];
+      const active = owned.includes(raw.activeSkin) ? raw.activeSkin : "explorer";
       return {
         best: Number(raw.best) || 0,
         totalCoins: Number(raw.totalCoins) || 0,
-        muted: Boolean(raw.muted)
+        muted: Boolean(raw.muted),
+        musicMuted: Boolean(raw.musicMuted),
+        ownedSkins: owned,
+        activeSkin: active
       };
     } catch {
-      return { best: 0, totalCoins: 0, muted: false };
+      return {
+        best: 0,
+        totalCoins: 0,
+        muted: false,
+        musicMuted: false,
+        ownedSkins: ["explorer"],
+        activeSkin: "explorer"
+      };
     }
   }
   function persistSave() {
@@ -43,10 +156,10 @@
   }
   const save = loadSave();
 
-  // Audio synthesizer (Web Audio API)
+  // Audio synthesizer (SFX + Procedural Jungle Music)
   let audioCtx = null;
-  function ensureAudio() {
-    if (save.muted) return null;
+  let noiseBuffer = null;
+  function getAudioCtx() {
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) audioCtx = new AC();
@@ -57,8 +170,19 @@
     return audioCtx;
   }
 
-  function playTone(freq, endFreq, dur, type = "sine", vol = 0.12) {
-    const ac = ensureAudio();
+  function ensureNoiseBuffer(ac) {
+    if (noiseBuffer) return noiseBuffer;
+    const len = Math.floor(ac.sampleRate * 0.12);
+    const buf = ac.createBuffer(1, len, ac.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    noiseBuffer = buf;
+    return buf;
+  }
+
+  function playTone(freq, endFreq, dur, type = "sine", vol = 0.12, ignoreSfxMute = false) {
+    if (!ignoreSfxMute && save.muted) return;
+    const ac = getAudioCtx();
     if (!ac) return;
     const now = ac.currentTime;
     const osc = ac.createOscillator();
@@ -82,6 +206,12 @@
     jump() { playTone(210, 520, 0.14, "sine", 0.12); },
     slide() { playTone(260, 110, 0.16, "sawtooth", 0.06); },
     lane() { playTone(320, 410, 0.06, "triangle", 0.07); },
+    buy() {
+      playTone(523, 659, 0.12, "triangle", 0.13);
+      setTimeout(() => playTone(659, 784, 0.14, "triangle", 0.12), 70);
+      setTimeout(() => playTone(784, 1046, 0.22, "sine", 0.12), 140);
+    },
+    equip() { playTone(440, 660, 0.1, "triangle", 0.1); },
     power() {
       playTone(440, 880, 0.18, "triangle", 0.13);
       setTimeout(() => playTone(660, 1180, 0.2, "sine", 0.1), 80);
@@ -90,10 +220,134 @@
     crash() { playTone(160, 42, 0.38, "sawtooth", 0.18); }
   };
 
-  function updateMuteBtn() {
+  // Procedural Jungle Drum + Bamboo Marimba Sequencer
+  const jungleMusic = {
+    timer: null,
+    step: 0,
+    // D minor pentatonic melody (Hz)
+    melody: [
+      293.66, 0, 349.23, 0, 392.00, 440.00, 0, 392.00,
+      349.23, 0, 293.66, 392.00, 0, 523.25, 440.00, 0
+    ],
+    bass: [
+      110, 0, 0, 140, 0, 110, 0, 0,
+      110, 0, 140, 0, 110, 0, 165, 0
+    ],
+    conga: [
+      0, 0, 220, 0, 0, 260, 220, 0,
+      0, 195, 0, 260, 0, 0, 290, 220
+    ],
+    playDrum(ac, fStart, fEnd, dur, vol) {
+      const now = ac.currentTime;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(fStart, now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(35, fEnd), now + dur);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + dur);
+    },
+    playShaker(ac, vol) {
+      const now = ac.currentTime;
+      const src = ac.createBufferSource();
+      src.buffer = ensureNoiseBuffer(ac);
+      const hp = ac.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = 5200;
+      const gain = ac.createGain();
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      src.connect(hp);
+      hp.connect(gain);
+      gain.connect(ac.destination);
+      src.start(now);
+    },
+    playMarimba(ac, freq, vol) {
+      const now = ac.currentTime;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + 0.17);
+    },
+    tick() {
+      if (mode !== "playing" || save.musicMuted) return;
+      const ac = getAudioCtx();
+      if (!ac || ac.state !== "running") return;
+
+      const s = this.step % 16;
+      const b = this.bass[s];
+      if (b) this.playDrum(ac, b, 52, 0.18, 0.15);
+
+      const c = this.conga[s];
+      if (c) this.playDrum(ac, c, c * 0.62, 0.09, 0.065);
+
+      // Gentle shaker groove on every 8th note, accented on off-beats
+      if (s % 2 === 0) this.playShaker(ac, 0.02);
+      else this.playShaker(ac, 0.032);
+
+      // Marimba lead starts once running fast or immediately softly
+      const m = this.melody[s];
+      if (m) {
+        const oct = Math.floor(this.step / 16) % 2 === 1 ? 1.5 : 1;
+        this.playMarimba(ac, m * oct, 0.055);
+      }
+
+      this.step++;
+    },
+    scheduleNext() {
+      if (this.timer) clearTimeout(this.timer);
+      if (mode !== "playing" || save.musicMuted) {
+        this.timer = null;
+        return;
+      }
+      this.tick();
+      const bpm = Math.min(148, 122 + distance * 0.03);
+      const sixteenthMs = (60 / bpm / 4) * 1000;
+      this.timer = setTimeout(() => this.scheduleNext(), sixteenthMs);
+    },
+    start() {
+      if (save.musicMuted || this.timer) return;
+      this.scheduleNext();
+    },
+    stop() {
+      if (this.timer) {
+        clearTimeout(this.timer);
+        this.timer = null;
+      }
+    }
+  };
+
+  function updateAudioBtns() {
     muteBtn.textContent = save.muted ? "🔇" : "🔊";
+    muteBtn.classList.toggle("off", save.muted);
+    const mTxt = save.musicMuted ? "🔕" : "🎵";
+    musicBtn.textContent = mTxt;
+    musicBtn.classList.toggle("off", save.musicMuted);
+    menuMusicBtn.textContent = mTxt;
+    menuMusicBtn.classList.toggle("off", save.musicMuted);
   }
-  updateMuteBtn();
+  updateAudioBtns();
+
+  function toggleMusic() {
+    save.musicMuted = !save.musicMuted;
+    persistSave();
+    updateAudioBtns();
+    if (save.musicMuted) jungleMusic.stop();
+    else if (mode === "playing") {
+      getAudioCtx();
+      jungleMusic.start();
+    }
+  }
 
   // Viewport sizing
   let W = 360, H = 640, DPR = 1;
@@ -109,8 +363,8 @@
   resize();
 
   // Game constants
-  const Z_MAX = 110;       // horizon depth
-  const Z_PLAYER = 6.5;    // player depth
+  const Z_MAX = 110;
+  const Z_PLAYER = 6.5;
   const LANE_SPACING = 1.05;
   const BASE_SPEED = 30;
   const MAX_SPEED = 66;
@@ -120,28 +374,29 @@
 
   // Game state
   let mode = "menu"; // menu | playing | paused | over
+  let shopReturnTo = "menu";
   let distance = 0;
   let score = 0;
   let coins = 0;
   let speed = BASE_SPEED;
   let time = 0;
   let spawnTimer = 0.4;
-  let decoTimer = 0;
+  let trailTimer = 0;
   let shake = 0;
   let flash = 0;
   let coinCombo = 0;
   let comboTimer = 0;
 
   const player = {
-    lane: 0,       // -1, 0, 1
-    x: 0,          // smoothed lane x
-    y: 0,          // jump height
+    lane: 0,
+    x: 0,
+    y: 0,
     vy: 0,
     sliding: false,
     slideT: 0,
-    shield: 0,     // seconds remaining
-    magnet: 0,     // seconds remaining
-    stumble: 0,    // brief wobble after shield save
+    shield: 0,
+    magnet: 0,
+    stumble: 0,
     tilt: 0
   };
 
@@ -154,7 +409,6 @@
   let curveTarget = 0;
   let curveTimer = 0;
 
-  // Seed atmospheric dust motes
   for (let i = 0; i < 28; i++) {
     dust.push({
       x: Math.random(),
@@ -174,7 +428,6 @@
   }
   seedDecos();
 
-  // Perspective projection helper
   function project(laneX, y, z) {
     const horizonY = H * 0.30;
     const groundY = H * 0.90;
@@ -190,8 +443,89 @@
   function syncMenuStats() {
     startBest.textContent = save.best.toLocaleString();
     startCoins.textContent = save.totalCoins.toLocaleString();
+    shopCoins.textContent = save.totalCoins.toLocaleString();
+    finalTotalCoins.textContent = save.totalCoins.toLocaleString();
+    activeSkinLabel.textContent = getSkin(save.activeSkin).name;
   }
   syncMenuStats();
+
+  // Skins Shop renderer
+  function renderShop() {
+    syncMenuStats();
+    skinGrid.innerHTML = "";
+    for (const sk of SKINS) {
+      const owned = save.ownedSkins.includes(sk.id);
+      const equipped = save.activeSkin === sk.id;
+      const canAfford = save.totalCoins >= sk.price;
+
+      const card = document.createElement("div");
+      card.className = "skin-card" + (equipped ? " equipped" : "");
+
+      const swatch = document.createElement("div");
+      swatch.className = "skin-swatch";
+      swatch.style.background = sk.bg;
+      if (sk.glow) swatch.style.boxShadow = `0 0 12px ${sk.glow}`;
+      swatch.innerHTML = `
+        <div class="swatch-head">
+          <div class="swatch-band" style="background:${sk.bandana}"></div>
+        </div>
+        <div class="swatch-body" style="background:${sk.jacket}; border-top: 2px solid ${sk.buckle}"></div>
+      `;
+
+      const name = document.createElement("div");
+      name.className = "skin-name";
+      name.textContent = sk.name;
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      if (equipped) {
+        btn.className = "skin-btn active";
+        btn.textContent = "✓ EQUIPPED";
+      } else if (owned) {
+        btn.className = "skin-btn equip";
+        btn.textContent = "EQUIP";
+        btn.addEventListener("click", () => {
+          save.activeSkin = sk.id;
+          persistSave();
+          sfx.equip();
+          renderShop();
+        });
+      } else {
+        btn.className = "skin-btn buy";
+        btn.textContent = `🪙 ${sk.price}`;
+        btn.disabled = !canAfford;
+        btn.addEventListener("click", () => {
+          if (save.totalCoins < sk.price) return;
+          save.totalCoins -= sk.price;
+          save.ownedSkins.push(sk.id);
+          save.activeSkin = sk.id;
+          persistSave();
+          sfx.buy();
+          renderShop();
+        });
+      }
+
+      card.appendChild(swatch);
+      card.appendChild(name);
+      card.appendChild(btn);
+      skinGrid.appendChild(card);
+    }
+  }
+
+  function openShop(from) {
+    shopReturnTo = from;
+    startOverlay.classList.add("hidden");
+    overOverlay.classList.add("hidden");
+    shopOverlay.classList.remove("hidden");
+    renderShop();
+  }
+
+  function closeShop() {
+    shopOverlay.classList.add("hidden");
+    syncMenuStats();
+    if (shopReturnTo === "over") overOverlay.classList.remove("hidden");
+    else startOverlay.classList.remove("hidden");
+  }
 
   function resetGame() {
     distance = 0;
@@ -199,7 +533,7 @@
     coins = 0;
     speed = BASE_SPEED;
     spawnTimer = 0.75;
-    decoTimer = 0;
+    trailTimer = 0;
     shake = 0;
     flash = 0;
     coinCombo = 0;
@@ -224,7 +558,6 @@
     particles = [];
     seedDecos();
 
-    // Starter coin trail so player immediately grabs gold!
     for (let i = 0; i < 5; i++) {
       pickups.push({ lane: 0, x: 0, y: 0.2, z: 32 + i * 5.2, kind: "coin" });
     }
@@ -232,19 +565,22 @@
   }
 
   function startGame() {
-    ensureAudio();
+    getAudioCtx();
     resetGame();
     mode = "playing";
     startOverlay.classList.add("hidden");
+    shopOverlay.classList.add("hidden");
     pauseOverlay.classList.add("hidden");
     overOverlay.classList.add("hidden");
     hud.classList.remove("hidden");
     touchHint.classList.remove("hidden");
+    jungleMusic.start();
   }
 
   function pauseGame() {
     if (mode !== "playing") return;
     mode = "paused";
+    jungleMusic.stop();
     pauseOverlay.classList.remove("hidden");
   }
 
@@ -253,10 +589,12 @@
     mode = "playing";
     pauseOverlay.classList.add("hidden");
     lastTs = performance.now();
+    jungleMusic.start();
   }
 
   function gameOver() {
     mode = "over";
+    jungleMusic.stop();
     sfx.crash();
     shake = 18;
     flash = 0.65;
@@ -266,6 +604,7 @@
     if (isNewBest) save.best = score;
     save.totalCoins += coins;
     persistSave();
+    syncMenuStats();
 
     finalScore.textContent = score.toLocaleString();
     finalCoins.textContent = coins.toLocaleString();
@@ -280,7 +619,6 @@
     }, 320);
   }
 
-  // Player actions
   function moveLane(dir) {
     if (mode !== "playing") return;
     const next = Math.max(-1, Math.min(1, player.lane + dir));
@@ -305,10 +643,7 @@
 
   function doSlide() {
     if (mode !== "playing") return;
-    if (player.y > 0.08) {
-      // Fast slam down into slide
-      player.vy = -34;
-    }
+    if (player.y > 0.08) player.vy = -34;
     player.sliding = true;
     player.slideT = SLIDE_TIME;
     sfx.slide();
@@ -321,7 +656,6 @@
     else if (act === "slide") doSlide();
   }
 
-  // Spawning fair waves
   function spawnWave() {
     const zBase = Z_MAX + 6;
     const diff = Math.min(1, distance / 1600);
@@ -329,11 +663,9 @@
     const roll = Math.random();
 
     if (roll < 0.26) {
-      // Low fallen log or fire pit spanning 1 or 2 lanes (jumpable!)
       const kind = Math.random() < 0.5 ? "barrier" : "fire";
       const lane = lanes[Math.floor(Math.random() * 3)];
       obstacles.push({ lane, z: zBase, kind, hit: false });
-      // Guiding jump coin arc
       for (let i = -1; i <= 1; i++) {
         pickups.push({
           lane,
@@ -343,41 +675,33 @@
           kind: "coin"
         });
       }
-      // Bonus obstacle on another lane at higher speed
       if (diff > 0.3 && Math.random() < 0.5) {
         const other = lanes.filter(l => l !== lane)[Math.floor(Math.random() * 2)];
         obstacles.push({ lane: other, z: zBase, kind: "pillar", hit: false });
       }
     } else if (roll < 0.50) {
-      // Hanging stone arch — slide under!
       const lane = lanes[Math.floor(Math.random() * 3)];
       obstacles.push({ lane, z: zBase, kind: "arch", hit: false });
       for (let i = -1; i <= 1; i++) {
         pickups.push({ lane, x: lane * LANE_SPACING, y: 0.16, z: zBase + i * 3.6, kind: "coin" });
       }
-      // Optionally block a neighbor with pillar
       if (Math.random() < 0.45 + diff * 0.3) {
         const other = lanes.filter(l => l !== lane)[Math.floor(Math.random() * 2)];
         obstacles.push({ lane: other, z: zBase, kind: "pillar", hit: false });
       }
     } else if (roll < 0.78) {
-      // 1 or 2 stone pillars — always leave >= 1 open lane
       const safeLane = lanes[Math.floor(Math.random() * 3)];
       const blocked = lanes.filter(l => l !== safeLane);
       const count = Math.random() < (0.35 + diff * 0.45) ? 2 : 1;
       for (let i = 0; i < count; i++) {
         obstacles.push({ lane: blocked[i], z: zBase, kind: "pillar", hit: false });
       }
-      // Trail of coins in safe lane
       for (let i = 0; i < 4; i++) {
         pickups.push({ lane: safeLane, x: safeLane * LANE_SPACING, y: 0.22, z: zBase - 6 + i * 4.5, kind: "coin" });
       }
     } else {
-      // Full-width low barrier OR double arch (clear action!)
       const kind = Math.random() < 0.55 ? "barrier" : "arch";
-      for (const l of lanes) {
-        obstacles.push({ lane: l, z: zBase, kind, hit: false });
-      }
+      for (const l of lanes) obstacles.push({ lane: l, z: zBase, kind, hit: false });
       const coinLane = lanes[Math.floor(Math.random() * 3)];
       pickups.push({
         lane: coinLane,
@@ -388,17 +712,10 @@
       });
     }
 
-    // Occasional power-up spawn
     if (Math.random() < 0.16 && distance > 45) {
       const pLane = lanes[Math.floor(Math.random() * 3)];
       const pKind = Math.random() < 0.52 ? "shield" : "magnet";
-      pickups.push({
-        lane: pLane,
-        x: pLane * LANE_SPACING,
-        y: 0.45,
-        z: zBase + 12,
-        kind: pKind
-      });
+      pickups.push({ lane: pLane, x: pLane * LANE_SPACING, y: 0.45, z: zBase + 12, kind: pKind });
     }
   }
 
@@ -427,7 +744,6 @@
     powerupsEl.innerHTML = badges.join("");
   }
 
-  // Update simulation
   function update(dt) {
     time += dt;
     dust.forEach(d => {
@@ -436,7 +752,6 @@
       if (d.y < -0.05) { d.y = 0.72; d.x = Math.random(); }
     });
 
-    // Update particles even after crash
     for (let i = particles.length - 1; i >= 0; i--) {
       const pt = particles[i];
       pt.x += pt.vx * dt;
@@ -450,23 +765,19 @@
     if (flash > 0) flash = Math.max(0, flash - dt * 2.2);
 
     if (mode !== "playing") {
-      // Gentle idle road scroll on menu
       if (mode === "menu") {
-        const idleSpd = 12;
         for (const d of decos) {
-          d.z -= idleSpd * dt;
+          d.z -= 12 * dt;
           if (d.z < 2) d.z += Z_MAX;
         }
       }
       return;
     }
 
-    // Increase speed smoothly
     speed = Math.min(MAX_SPEED, BASE_SPEED + distance * 0.022);
     distance += speed * dt * 0.48;
     score = Math.floor(distance * 3.5 + coins * 15);
 
-    // Subtle temple curve sway
     curveTimer -= dt;
     if (curveTimer <= 0) {
       curveTarget = (Math.random() * 2 - 1) * 0.9;
@@ -474,7 +785,6 @@
     }
     curve += (curveTarget - curve) * dt * 0.45;
 
-    // Player lane smoothing & physics
     player.x += (player.lane - player.x) * Math.min(1, dt * 15);
     player.tilt *= Math.pow(0.05, dt);
 
@@ -489,9 +799,7 @@
 
     if (player.sliding) {
       player.slideT -= dt;
-      if (player.slideT <= 0) {
-        player.sliding = false;
-      }
+      if (player.slideT <= 0) player.sliding = false;
     }
 
     if (player.shield > 0) player.shield = Math.max(0, player.shield - dt);
@@ -502,7 +810,26 @@
       if (comboTimer <= 0) coinCombo = 0;
     }
 
-    // Scenery scroll
+    // Skin trail particles
+    const sk = getSkin(save.activeSkin);
+    if (sk.trail) {
+      trailTimer -= dt;
+      if (trailTimer <= 0) {
+        trailTimer = 0.06;
+        const p = project(player.x * LANE_SPACING, player.y + 0.25, Z_PLAYER);
+        particles.push({
+          x: p.x + (Math.random() - 0.5) * 18,
+          y: p.y - 6,
+          vx: (Math.random() - 0.5) * 28,
+          vy: 30 + Math.random() * 40,
+          r: 2.2 + Math.random() * 2.5,
+          life: 0.28,
+          maxLife: 0.28,
+          color: sk.trail
+        });
+      }
+    }
+
     for (const d of decos) {
       d.z -= speed * dt;
       if (d.z < 2) {
@@ -511,7 +838,6 @@
       }
     }
 
-    // Spawn waves
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnWave();
@@ -519,7 +845,6 @@
       spawnTimer = interval * (0.9 + Math.random() * 0.25);
     }
 
-    // Update obstacles & check collisions
     for (let i = obstacles.length - 1; i >= 0; i--) {
       const o = obstacles[i];
       o.z -= speed * dt;
@@ -551,11 +876,9 @@
           }
         }
       }
-
       if (o.z < 1.2) obstacles.splice(i, 1);
     }
 
-    // Update pickups & magnet pull
     for (let i = pickups.length - 1; i >= 0; i--) {
       const c = pickups[i];
       c.z -= speed * dt;
@@ -589,14 +912,12 @@
           continue;
         }
       }
-
       if (c.z < 1.2) pickups.splice(i, 1);
     }
 
     updateHud();
   }
 
-  // Rendering helpers
   function drawSkyAndRuins() {
     const horizonY = H * 0.30;
     const sky = ctx.createLinearGradient(0, 0, 0, horizonY + 40);
@@ -607,7 +928,6 @@
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, horizonY + 60);
 
-    // Setting sun
     const sunX = W * 0.5 + curve * 28;
     const sunY = horizonY - H * 0.03;
     const sunGrad = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, W * 0.28);
@@ -619,30 +939,23 @@
     ctx.arc(sunX, sunY, W * 0.28, 0, Math.PI * 2);
     ctx.fill();
 
-    // Distant temple silhouettes
     ctx.fillStyle = "#5c2718";
     ctx.beginPath();
     ctx.moveTo(0, horizonY + 12);
     const peaks = [0.08, 0.18, 0.29, 0.42, 0.55, 0.68, 0.80, 0.92, 1.0];
     const heights = [0.06, 0.10, 0.04, 0.09, 0.05, 0.11, 0.06, 0.09, 0.05];
-    peaks.forEach((px, i) => {
-      ctx.lineTo(px * W, horizonY - heights[i] * H);
-    });
+    peaks.forEach((px, i) => ctx.lineTo(px * W, horizonY - heights[i] * H));
     ctx.lineTo(W, horizonY + 18);
     ctx.closePath();
     ctx.fill();
 
-    // Pyramid ruin on horizon
     ctx.fillStyle = "#461c12";
     const px = W * 0.5 + curve * 20;
-    const tiers = 4;
-    for (let t = 0; t < tiers; t++) {
+    for (let t = 0; t < 4; t++) {
       const tw = 96 - t * 20;
-      const th = 12;
-      ctx.fillRect(px - tw / 2, horizonY - t * th - th, tw, th + 1);
+      ctx.fillRect(px - tw / 2, horizonY - t * 12 - 12, tw, 13);
     }
 
-    // Jungle floor below horizon
     const jungle = ctx.createLinearGradient(0, horizonY, 0, H);
     jungle.addColorStop(0, "#24341e");
     jungle.addColorStop(0.35, "#192616");
@@ -650,7 +963,6 @@
     ctx.fillStyle = jungle;
     ctx.fillRect(0, horizonY, W, H - horizonY);
 
-    // Floating golden dust motes
     for (const d of dust) {
       ctx.fillStyle = `rgba(255, 224, 140, ${d.a})`;
       ctx.beginPath();
@@ -671,7 +983,6 @@
       const pR2 = project(1.75, 0, z2);
 
       const stripe = Math.floor((z1 + scroll) / 4) % 2 === 0;
-      // Outer stone wall border
       ctx.fillStyle = stripe ? "#5d3b22" : "#4b2e19";
       ctx.beginPath();
       ctx.moveTo(pL1.x - 16 * pL1.s, pL1.y);
@@ -681,7 +992,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // Main temple stone path
       ctx.fillStyle = stripe ? "#a37c4d" : "#8e693e";
       ctx.beginPath();
       ctx.moveTo(pL1.x, pL1.y);
@@ -691,14 +1001,12 @@
       ctx.closePath();
       ctx.fill();
 
-      // Atmospheric haze near horizon
       const fog = Math.max(0, (z1 - 45) / (Z_MAX - 45)) * 0.55;
       if (fog > 0) {
         ctx.fillStyle = `rgba(240, 152, 62, ${fog})`;
         ctx.fill();
       }
 
-      // Lane divider seams
       ctx.strokeStyle = `rgba(54, 32, 14, ${0.42 - fog * 0.5})`;
       ctx.lineWidth = Math.max(1, 2 * pL1.s);
       for (const div of [-0.55, 0.55]) {
@@ -722,10 +1030,8 @@
       ctx.fillRect(p.x - w / 2, p.y - h, w, h);
       ctx.fillStyle = "#7a502d";
       ctx.fillRect(p.x - w / 2 - 4 * s, p.y - h, w + 8 * s, 12 * s);
-      // Glowing torch flame on pillar
       const flick = Math.sin(time * 14 + d.z) * 3 * s;
-      const fx = p.x;
-      const fy = p.y - h * 0.72;
+      const fx = p.x, fy = p.y - h * 0.72;
       const g = ctx.createRadialGradient(fx, fy, 1, fx, fy, 18 * s);
       g.addColorStop(0, "rgba(255, 240, 150, 0.95)");
       g.addColorStop(0.5, "rgba(255, 118, 30, 0.55)");
@@ -735,7 +1041,6 @@
       ctx.arc(fx, fy - flick * 0.4, 18 * s, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      // Palm tree silhouette
       const trunkW = 11 * s, trunkH = 128 * s;
       ctx.fillStyle = "#3b2814";
       ctx.beginPath();
@@ -745,8 +1050,7 @@
       ctx.lineTo(p.x - trunkW * 0.25 - d.side * 12 * s, p.y - trunkH);
       ctx.closePath();
       ctx.fill();
-      const topX = p.x - d.side * 12 * s;
-      const topY = p.y - trunkH;
+      const topX = p.x - d.side * 12 * s, topY = p.y - trunkH;
       ctx.strokeStyle = "#1d4425";
       ctx.lineWidth = Math.max(2, 9 * s);
       ctx.lineCap = "round";
@@ -768,21 +1072,17 @@
     const p = project(o.lane * LANE_SPACING, 0, o.z);
     const s = p.s;
     if (o.kind === "pillar") {
-      // Tall carved temple idol / stone block
       const w = 66 * s, h = 108 * s;
       ctx.fillStyle = "rgba(0,0,0,0.34)";
       ctx.beginPath();
       ctx.ellipse(p.x, p.y + 3 * s, w * 0.56, 8 * s, 0, 0, Math.PI * 2);
       ctx.fill();
-
       const grad = ctx.createLinearGradient(p.x - w / 2, p.y - h, p.x + w / 2, p.y);
       grad.addColorStop(0, "#7c5838");
       grad.addColorStop(0.5, "#593b23");
       grad.addColorStop(1, "#3b2514");
       ctx.fillStyle = grad;
       ctx.fillRect(p.x - w / 2, p.y - h, w, h);
-
-      // Top cap & carved face accent
       ctx.fillStyle = "#9c7249";
       ctx.fillRect(p.x - w * 0.56, p.y - h - 8 * s, w * 1.12, 12 * s);
       ctx.fillStyle = "#ff7c33";
@@ -792,7 +1092,6 @@
       ctx.lineWidth = Math.max(1, 2.5 * s);
       ctx.strokeRect(p.x - w * 0.42, p.y - h * 0.85, w * 0.84, h * 0.72);
     } else if (o.kind === "barrier") {
-      // Fallen carved log — JUMP!
       const w = 82 * s, h = 34 * s;
       ctx.fillStyle = "rgba(0,0,0,0.34)";
       ctx.beginPath();
@@ -802,15 +1101,11 @@
       ctx.beginPath();
       ctx.roundRect(p.x - w / 2, p.y - h, w, h, 8 * s);
       ctx.fill();
-      // Bright amber jump chevrons
       ctx.fillStyle = "#ffd36b";
       ctx.fillRect(p.x - w * 0.44, p.y - h * 0.72, w * 0.88, 6 * s);
       ctx.fillStyle = "#2d1609";
-      for (let k = -2; k <= 2; k++) {
-        ctx.fillRect(p.x + k * 14 * s - 2 * s, p.y - h, 4 * s, h);
-      }
+      for (let k = -2; k <= 2; k++) ctx.fillRect(p.x + k * 14 * s - 2 * s, p.y - h, 4 * s, h);
     } else if (o.kind === "fire") {
-      // Fire pit — JUMP!
       const w = 78 * s, h = 24 * s;
       ctx.fillStyle = "#241108";
       ctx.beginPath();
@@ -818,8 +1113,7 @@
       ctx.fill();
       for (let k = -2; k <= 2; k++) {
         const flick = Math.sin(time * 18 + k * 1.7 + o.z) * 8 * s;
-        const fx = p.x + k * 14 * s;
-        const fy = p.y - 4 * s;
+        const fx = p.x + k * 14 * s, fy = p.y - 4 * s;
         ctx.fillStyle = k % 2 === 0 ? "#ff6e2b" : "#ffcb47";
         ctx.beginPath();
         ctx.moveTo(fx - 10 * s, fy);
@@ -828,15 +1122,10 @@
         ctx.fill();
       }
     } else if (o.kind === "arch") {
-      // Hanging stone gate — SLIDE UNDER!
-      const w = 88 * s;
-      const topY = p.y - 108 * s;
-      const barY = p.y - 54 * s;
-      const legW = 12 * s;
+      const w = 88 * s, topY = p.y - 108 * s, barY = p.y - 54 * s, legW = 12 * s;
       ctx.fillStyle = "#4d321c";
       ctx.fillRect(p.x - w / 2, topY, legW, 108 * s);
       ctx.fillRect(p.x + w / 2 - legW, topY, legW, 108 * s);
-      // Heavy spiked beam hovering above slide clearance
       ctx.fillStyle = "#6e4627";
       ctx.fillRect(p.x - w / 2 - 4 * s, topY, w + 8 * s, barY - topY);
       ctx.fillStyle = "#ff4d3b";
@@ -849,7 +1138,6 @@
         ctx.closePath();
         ctx.fill();
       }
-      // Subtle downward arrow hint
       ctx.fillStyle = "rgba(255, 224, 140, 0.9)";
       ctx.font = `900 ${Math.max(9, Math.round(14 * s))}px system-ui`;
       ctx.textAlign = "center";
@@ -911,21 +1199,31 @@
   }
 
   function drawRunner() {
+    const sk = getSkin(save.activeSkin);
     const groundP = project(player.x * LANE_SPACING, 0, Z_PLAYER);
     const p = project(player.x * LANE_SPACING, player.y, Z_PLAYER);
     const s = p.s * 0.92;
-    const runPhase = time * (speed * 0.42);
+    const runPhase = time * (mode === "playing" ? speed * 0.42 : 7);
     const stride = player.y > 0.05 ? 0.5 : Math.sin(runPhase);
     const bob = player.y > 0.05 ? 0 : Math.abs(Math.sin(runPhase)) * 5 * s;
 
-    // Ground contact shadow
     const shadowScale = Math.max(0.42, 1 - player.y * 0.25);
     ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
     ctx.beginPath();
     ctx.ellipse(groundP.x, groundP.y + 4 * s, 24 * s * shadowScale, 8 * s * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Shield aura
+    // Skin ambient glow
+    if (sk.glow) {
+      const sg = ctx.createRadialGradient(p.x, p.y - 34 * s, 6 * s, p.x, p.y - 34 * s, 44 * s);
+      sg.addColorStop(0, sk.glow);
+      sg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y - (player.sliding ? 18 : 34) * s, 44 * s, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     if (player.shield > 0) {
       const aura = ctx.createRadialGradient(p.x, p.y - 34 * s, 8 * s, p.x, p.y - 34 * s, 46 * s);
       aura.addColorStop(0, "rgba(56, 211, 159, 0.08)");
@@ -942,10 +1240,9 @@
     ctx.rotate(player.tilt + (player.stumble > 0 ? Math.sin(time * 40) * 0.14 : 0));
 
     if (player.sliding) {
-      // Sleek low slide pose
-      ctx.fillStyle = "#2b3b55";
+      ctx.fillStyle = sk.pants;
       ctx.fillRect(-20 * s, -16 * s, 40 * s, 14 * s);
-      ctx.fillStyle = "#d45a28";
+      ctx.fillStyle = sk.jacket;
       ctx.beginPath();
       ctx.roundRect(-14 * s, -28 * s, 28 * s, 16 * s, 6 * s);
       ctx.fill();
@@ -953,12 +1250,11 @@
       ctx.beginPath();
       ctx.arc(0, -34 * s, 10 * s, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#ff5e3a";
+      ctx.fillStyle = sk.bandana;
       ctx.fillRect(-11 * s, -39 * s, 22 * s, 5 * s);
     } else {
-      // Running legs
       ctx.lineCap = "round";
-      ctx.strokeStyle = "#223047";
+      ctx.strokeStyle = sk.pants;
       ctx.lineWidth = 10 * s;
       ctx.beginPath();
       ctx.moveTo(-7 * s, -22 * s);
@@ -969,7 +1265,6 @@
       ctx.lineTo(9 * s, -4 * s - stride * 10 * s);
       ctx.stroke();
 
-      // Arms swinging
       ctx.strokeStyle = "#e8b38e";
       ctx.lineWidth = 7 * s;
       ctx.beginPath();
@@ -981,32 +1276,28 @@
       ctx.lineTo(19 * s, -28 * s + stride * 9 * s);
       ctx.stroke();
 
-      // Torso jacket
-      ctx.fillStyle = "#d95b2b";
+      ctx.fillStyle = sk.jacket;
       ctx.beginPath();
       ctx.roundRect(-14 * s, -52 * s, 28 * s, 32 * s, 8 * s);
       ctx.fill();
 
-      // Explorer backpack
-      ctx.fillStyle = "#70421e";
+      ctx.fillStyle = sk.pack;
       ctx.beginPath();
       ctx.roundRect(-11 * s, -49 * s, 22 * s, 22 * s, 6 * s);
       ctx.fill();
-      ctx.fillStyle = "#f5be4f";
+      ctx.fillStyle = sk.buckle;
       ctx.fillRect(-2 * s, -42 * s, 4 * s, 7 * s);
 
-      // Head + hair + flowing red bandana
       ctx.fillStyle = "#f2c19b";
       ctx.beginPath();
       ctx.arc(0, -64 * s, 11 * s, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#2b1a0e";
+      ctx.fillStyle = sk.hair;
       ctx.beginPath();
       ctx.arc(0, -66 * s, 11.2 * s, Math.PI, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#ff4e32";
+      ctx.fillStyle = sk.bandana;
       ctx.fillRect(-11 * s, -66 * s, 22 * s, 4.5 * s);
-      // Bandana tail waving
       const wave = Math.sin(time * 16) * 5 * s;
       ctx.beginPath();
       ctx.moveTo(4 * s, -64 * s);
@@ -1022,8 +1313,7 @@
 
   function drawParticles() {
     for (const pt of particles) {
-      const a = Math.max(0, pt.life / pt.maxLife);
-      ctx.globalAlpha = a;
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
       ctx.fillStyle = pt.color;
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
@@ -1034,14 +1324,11 @@
 
   function render() {
     ctx.save();
-    if (shake > 0) {
-      ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
-    }
+    if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
 
     drawSkyAndRuins();
     drawRoad();
 
-    // Depth-sort scenery, obstacles, and pickups back-to-front
     const items = [];
     for (const d of decos) items.push({ z: d.z, type: "deco", ref: d });
     for (const o of obstacles) items.push({ z: o.z, type: "obs", ref: o });
@@ -1061,16 +1348,13 @@
     if (!playerDrawn) drawRunner();
 
     drawParticles();
-
     if (flash > 0) {
       ctx.fillStyle = `rgba(255, 110, 43, ${flash * 0.45})`;
       ctx.fillRect(0, 0, W, H);
     }
-
     ctx.restore();
   }
 
-  // Main loop
   let lastTs = performance.now();
   function loop(ts) {
     const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
@@ -1081,11 +1365,9 @@
   }
   requestAnimationFrame(loop);
 
-  // Controls: keyboard
+  // Controls
   window.addEventListener("keydown", e => {
-    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(e.key)) {
-      e.preventDefault();
-    }
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(e.key)) e.preventDefault();
     if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") handleAction("left");
     else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") handleAction("right");
     else if (e.key === "ArrowUp" || e.key === "w" || e.key === "W" || e.key === " ") handleAction("jump");
@@ -1094,15 +1376,16 @@
       if (mode === "playing") pauseGame();
       else if (mode === "paused") resumeGame();
     } else if (e.key === "Enter" || e.key === "r" || e.key === "R") {
-      if (mode === "menu" || mode === "over") startGame();
+      if ((mode === "menu" || mode === "over") && shopOverlay.classList.contains("hidden")) startGame();
     } else if (e.key === "m" || e.key === "M") {
       save.muted = !save.muted;
       persistSave();
-      updateMuteBtn();
+      updateAudioBtns();
+    } else if (e.key === "n" || e.key === "N") {
+      toggleMusic();
     }
   });
 
-  // Controls: touch swipe
   let tx = 0, ty = 0, swiped = false;
   canvas.addEventListener("touchstart", e => {
     const t = e.touches[0];
@@ -1116,15 +1399,13 @@
     const t = e.touches[0];
     const dx = t.clientX - tx;
     const dy = t.clientY - ty;
-    const threshold = 26;
-    if (Math.hypot(dx, dy) >= threshold) {
+    if (Math.hypot(dx, dy) >= 26) {
       swiped = true;
       if (Math.abs(dx) > Math.abs(dy)) handleAction(dx > 0 ? "right" : "left");
       else handleAction(dy > 0 ? "slide" : "jump");
     }
   }, { passive: true });
 
-  // On-screen buttons
   document.querySelectorAll(".ctrl-btn").forEach(btn => {
     const trigger = e => {
       e.preventDefault();
@@ -1134,11 +1415,14 @@
     btn.addEventListener("mousedown", trigger);
   });
 
-  // UI buttons
+  // UI listeners
   document.getElementById("playBtn").addEventListener("click", startGame);
   document.getElementById("retryBtn").addEventListener("click", startGame);
   document.getElementById("resumeBtn").addEventListener("click", resumeGame);
   document.getElementById("restartFromPauseBtn").addEventListener("click", startGame);
+  document.getElementById("openShopBtn").addEventListener("click", () => openShop("menu"));
+  document.getElementById("overShopBtn").addEventListener("click", () => openShop("over"));
+  document.getElementById("closeShopBtn").addEventListener("click", closeShop);
   pauseBtn.addEventListener("click", () => {
     if (mode === "playing") pauseGame();
     else if (mode === "paused") resumeGame();
@@ -1146,8 +1430,10 @@
   muteBtn.addEventListener("click", () => {
     save.muted = !save.muted;
     persistSave();
-    updateMuteBtn();
+    updateAudioBtns();
   });
+  musicBtn.addEventListener("click", toggleMusic);
+  menuMusicBtn.addEventListener("click", toggleMusic);
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && mode === "playing") pauseGame();
