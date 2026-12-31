@@ -29,7 +29,8 @@ jobs:
       - name: Prepare web assets
         run: |
           mkdir -p www
-          cp index.html style.css three.min.js game.js manifest.json sw.js icon-192.png icon-512.png www/
+          cp index.html style.css three.min.js GLTFLoader.js RGBELoader.js game.js manifest.json sw.js icon-192.png icon-512.png www/
+          cp -r assets www/
 
       - name: Initialize Capacitor Android project
         run: |
