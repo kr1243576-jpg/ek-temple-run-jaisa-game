@@ -1,24 +1,23 @@
-# Temple Dash
+# Surya Run
 
-A fast, mobile-first **Temple Run-style endless runner** built with pure HTML5 Canvas, CSS, and JavaScript (no external libraries or build step).
+**Created by Surya Studios**
+
+A fast, mobile-first **Temple Run-style endless runner** available as both a **Website (PWA)** and an **installable Android APK**.
+
+## Play & Download
+- **Website (GitHub Pages):** `https://kr1243576-jpg.github.io/ek-temple-run-jaisa-game/`
+- **Android APK (Direct Download):** `https://github.com/kr1243576-jpg/ek-temple-run-jaisa-game/releases/latest/download/SuryaRun.apk`
+
+> Note: Enable **Public** visibility + **GitHub Pages** (branch `main`, folder `/`) in Settings to activate both the live website URL and the automatic GitHub Actions APK release.
 
 ## Features
-- **Pseudo-3D Temple Track**: Sunset sky, ancient pyramid ruins, palm trees, flickering torches, and a curving stone road.
+- **Pseudo-3D Golden Temple Track**: Sunset sky, ancient pyramid ruins, palm trees, flickering torches, and a curving stone road.
 - **3-Lane Action**: Switch lanes, jump over fallen logs & fire pits, and slide under spiked stone arches.
-- **Background Jungle Music**: Procedural Web Audio tribal drum beat, congas, shaker groove & bamboo marimba melody that speeds up as you run (`🎵` toggle).
-- **Coin Shop & Runner Skins**: Spend collected gold coins to unlock 6 unique skins (**Explorer**, **Shadow Ninja**, **Jungle Ranger**, **Sun Pharaoh**, **Lava Runner**, **Jade Spirit**) with glowing auras & particle trails!
-- **Power-Ups & Coins**: Grab golden coin arcs with combo chimes, **Shield** (absorbs 1 hit), and **Magnet** (pulls coins from all lanes).
-- **Responsive Controls**: Swipe anywhere on mobile, use on-screen buttons, or play with Arrow keys / WASD / Space.
-- **Local Save**: Persists your best score, total gold, owned skins, active skin, and audio preferences in `localStorage`.
-
-## How to Run
-Open `index.html` in any modern mobile or desktop browser.
-
-### Optional: Host on GitHub Pages
-If you switch the repository to **Public** (or use GitHub Pro for private Pages):
-1. Go to **Settings → Pages**
-2. Under **Source**, pick branch `main` and folder `/ (root)`
-3. Save and open the generated URL.
+- **Background Jungle Music**: Procedural Web Audio tribal drums, congas, shaker groove & bamboo marimba melody (`🎵` toggle).
+- **Coin Shop & 6 Skins**: Spend gold coins to unlock **Explorer**, **Shadow Ninja**, **Jungle Ranger**, **Sun Pharaoh**, **Lava Runner**, and **Jade Spirit** with glowing auras & particle trails.
+- **Power-Ups**: **Shield** (absorbs 1 hit) and **Magnet** (pulls coins from all lanes).
+- **Installable PWA**: Works offline and installs to your Home Screen like a native app.
+- **Automatic APK Builds**: `.github/workflows/build-apk.yml` wraps the web app via Capacitor and publishes `SuryaRun.apk` to GitHub Releases.
 
 ## Controls
 | Action | Mobile | Keyboard |

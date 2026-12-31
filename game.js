@@ -1,4 +1,4 @@
-/* Temple Dash — Pseudo-3D Endless Runner with Jungle Music & Skins Shop */
+/* Surya Run — Sacred Temple Endless Runner by Surya Studios */
 (() => {
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
